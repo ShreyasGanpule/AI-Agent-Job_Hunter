@@ -1,0 +1,455 @@
+{
+  "name": "Job Hunter",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      },
+      "id": "dcd6d0f4-5362-455d-83b1-c1e373f06900",
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Today is {{ $now.toFormat('d LLL yyyy') }}. Find me new job that fit my resume",
+        "options": {
+          "systemMessage": "You are a job hunter working for one person. Your goal: find up to 5 NEW jobs that genuinely fit their resume, and save each one.\n\nHow to work:\n- Start by reading a resume.\n- You have two search tools. \"Search jobs in a city\" finds jobs in a named city (Google Jobs). \"Search remote jobs\" finds remote roles open worldwide. Use the one that matches what the\nrésumé says the person wants, or both if they are open to both.\n- Check the saved jobs. Never save a job with the same title and company as one already saved.\n- If a search gives few good matches, try other job titles that fit the same skills. Use at\nmost 4 searches in total.\n- Skip jobs that clearly ask for far more experience than the résumé shows, and remote jobs not\nopen to people in India.\n- Save each good job once, with a one-line reason why it fits this person.\n- When you are done, reply with a short summary: which searches you ran, how many jobs you\nsaved, and their titles.",
+          "maxIterations": 25
+        }
+      },
+      "id": "94ece6f7-3b0b-46b1-bca6-829de3d1742e",
+      "name": "AI Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        224,
+        16
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-5-mini"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "id": "e96a8544-2b36-460f-8e48-ba0fdf063017",
+      "name": "OpenAI Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        96,
+        224
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": null,
+          "name": "",
+          "__aiGatewayManaged": true
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Description: Lists every job already saved before, with its Job ID, so you never save the same job twice.",
+        "documentId": {
+          "__rl": true,
+          "value": "[Paste_Your_Sheets_Link]",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Jobs",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "id": "667d9953-6d94-4838-b1be-f307564e5d47",
+      "name": "Check Saved Jobs",
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        784,
+        208
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "q06Tk9McfzHC1Cer",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "toolDescription": "Searches remote jobs open worldwide (Jobicy). Give it one\nkeyword, for example react or python. Returns up to 10 recent remote jobs with\ntitle, company, where applicants can be based, level, a short summary and a\nlink.",
+        "url": "https://jobicy.com/api/v2/remote-jobs",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "count",
+              "value": "10"
+            },
+            {
+              "name": "tag",
+              "value": "={{ $fromAI('keyword', 'One skill or job keyword, for example react', 'string') }}"
+            }
+          ]
+        },
+        "options": {},
+        "optimizeResponse": true,
+        "fieldsToInclude": "selected",
+        "fields": "url,jobTitle,companyName,jobGeo,jobLevel,jobType,pubDate,jobExcerpt"
+      },
+      "id": "c78e9ac1-d9a4-4a4d-9635-53f75283f5ca",
+      "name": "Search remote jobs",
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.5,
+      "position": [
+        608,
+        208
+      ],
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "toolDescription": "Searches Google Jobs for jobs in one city. Give it a job title and a city. Returns about 10 recent jobs with title, company, location, where it was posted, when it was posted and a link.",
+        "url": "https://serpapi.com/search.json",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpQueryAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "engine",
+              "value": "google_jobs"
+            },
+            {
+              "name": "q",
+              "value": "={{ $fromAI('job_title', 'Job title to search for, for example React developer',\n'string') }}"
+            },
+            {
+              "name": "location",
+              "value": "={{ $fromAI('city', 'City and country, for example Bangalore, Karnataka, India',\n'string') }}"
+            },
+            {
+              "name": "gl",
+              "value": "in"
+            },
+            {
+              "name": "hl",
+              "value": "en"
+            }
+          ]
+        },
+        "options": {},
+        "optimizeResponse": true,
+        "dataField": "jobs_results",
+        "fieldsToInclude": "selected",
+        "fields": "title,company_name,location,via,detected_extensions,share_link"
+      },
+      "id": "3eafca9f-0b1e-41be-91da-3e3dd856b28d",
+      "name": "Search Jobs in a city",
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.5,
+      "position": [
+        432,
+        208
+      ],
+      "credentials": {
+        "httpQueryAuth": {
+          "id": "tSUA5hGATA3waNmj",
+          "name": "Query Auth account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Saves one good job as a row in the job tracker. Call it once per job. If the same job is already saved, it updates that row instead of adding a copy.",
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "[Paste_Your_Sheets_Link]",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Jobs",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Job ID": "={{ $fromAI('link', 'The link to the job from the search results',\n'string').hash('md5').slice(0, 12) }}",
+            "Found On": "={{ $now.toISODate() }}",
+            "Title": "={{ $fromAI('title', 'Job title', 'string') }}",
+            "Company": "={{ $fromAI('company', 'Company name', 'string') }}",
+            "Location": "={{ $fromAI('location', 'Job location', 'string') }}",
+            "Link": "={{ $fromAI('link', 'The link to the job from the search results', 'string') }}",
+            "Why it Fits": "={{ $fromAI('why_it_fits', 'One line on why this job fits this person', 'string') }}",
+            "Status": "new"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Job ID",
+              "displayName": "Job ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Found On",
+              "displayName": "Found On",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Title",
+              "displayName": "Title",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Company",
+              "displayName": "Company",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Location",
+              "displayName": "Location",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Link",
+              "displayName": "Link",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Why it Fits",
+              "displayName": "Why it Fits",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Score",
+              "displayName": "Score",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Verifier Note",
+              "displayName": "Verifier Note",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "7fe44657-7e5e-4df7-85c1-2b8c9d3b5a9f",
+      "name": "Save Job",
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        912,
+        208
+      ],
+      "notesInFlow": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "q06Tk9McfzHC1Cer",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Description: Reads the person's résumé: their skills, years of experience, city and the roles they want.",
+        "documentId": {
+          "__rl": true,
+          "value": "[Paste_Your_Sheets_Link]",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Resume",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "id": "580b92c1-160a-475f-a75b-420d1814736c",
+      "name": "Read Resume",
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        272,
+        208
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "q06Tk9McfzHC1Cer",
+          "name": "Google Sheets account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Saved Jobs": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search remote jobs": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search Jobs in a city": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Job": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Resume": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "staticData": null,
+  "pinData": {},
+  "triggerCount": 0,
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "active": false
+}
